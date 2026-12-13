@@ -1,0 +1,432 @@
+rules:
+  # ============================================================================
+  # SQL INJECTION (CWE-89 / OWASP A03:2021)
+  # ============================================================================
+  - id: securecode.python.sql-injection-format
+    patterns:
+      - pattern-either:
+          - pattern: $CURSOR.execute(f"...{$VAR}...")
+          - pattern: $CURSOR.execute("..." + $VAR + ...)
+          - pattern: $CURSOR.execute("..." % $VAR)
+          - pattern: $CURSOR.execute("...".format(...))
+    message: Possible SQL injection via string formatting or concatenation in database query execution.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "SQL Injection"
+      confidence: "HIGH"
+
+  - id: securecode.js.sql-injection-concat
+    patterns:
+      - pattern-either:
+          - pattern: $DB.query(`...${$VAR}...`, ...)
+          - pattern: $DB.query("..." + $VAR + ..., ...)
+          - pattern: $POOL.query(`...${$VAR}...`, ...)
+          - pattern: $POOL.query("..." + $VAR + ..., ...)
+          - pattern: $DB.execute(`...${$VAR}...`, ...)
+    message: Possible SQL injection via template literal or string concatenation in SQL query.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "SQL Injection"
+      confidence: "HIGH"
+
+  - id: securecode.php.sql-injection
+    patterns:
+      - pattern-either:
+          - pattern: mysqli_query($CONN, "...$VAR...")
+          - pattern: mysqli_query($CONN, "..." . $VAR . ...)
+          - pattern: $PDO->query("...$VAR...")
+          - pattern: $PDO->query("..." . $VAR . ...)
+    message: Possible SQL injection in PHP database query via interpolated or concatenated input.
+    languages: [php]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "SQL Injection"
+      confidence: "HIGH"
+
+  - id: securecode.java.sql-injection-statement
+    patterns:
+      - pattern-either:
+          - pattern: $STMT.executeQuery("..." + $VAR + ...)
+          - pattern: $STMT.executeUpdate("..." + $VAR + ...)
+          - pattern: $STMT.execute("..." + $VAR + ...)
+    message: Possible SQL injection using Statement string concatenation instead of PreparedStatement.
+    languages: [java]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "SQL Injection"
+      confidence: "HIGH"
+
+  - id: securecode.go.sql-injection
+    patterns:
+      - pattern-either:
+          - pattern: $DB.Query(fmt.Sprintf(...))
+          - pattern: $DB.Exec(fmt.Sprintf(...))
+          - pattern: $DB.Query("..." + $VAR)
+          - pattern: $DB.Exec("..." + $VAR)
+    message: Possible SQL injection in Go database/sql query using fmt.Sprintf or string concatenation.
+    languages: [go]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "SQL Injection"
+      confidence: "HIGH"
+
+  # ============================================================================
+  # CROSS-SITE SCRIPTING / XSS (CWE-79 / OWASP A03:2021)
+  # ============================================================================
+  - id: securecode.js.dom-xss-innerhtml
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $VAL
+          - pattern: $EL.outerHTML = $VAL
+          - pattern: document.write($VAL)
+          - pattern: 'dangerouslySetInnerHTML={{__html: $VAL}}'
+    message: Potential Cross-Site Scripting (XSS) via unsafe HTML sink assignment.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-79"
+      owasp: "A03:2021 - Injection"
+      category: "Cross-Site Scripting"
+      vulnerability_type: "Cross-Site Scripting (XSS)"
+      confidence: "MEDIUM"
+
+  - id: securecode.python.flask-reflected-xss
+    patterns:
+      - pattern-either:
+          - pattern: return f"<...{$VAR}...>"
+          - pattern: render_template_string(...)
+    message: Potential Cross-Site Scripting (XSS) via unescaped HTML string response or render_template_string.
+    languages: [python]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-79"
+      owasp: "A03:2021 - Injection"
+      category: "Cross-Site Scripting"
+      vulnerability_type: "Cross-Site Scripting (XSS)"
+      confidence: "MEDIUM"
+
+  - id: securecode.php.reflected-xss
+    patterns:
+      - pattern-either:
+          - pattern: echo $_GET[$KEY];
+          - pattern: echo $_POST[$KEY];
+          - pattern: echo $_REQUEST[$KEY];
+    message: Unescaped output of user-controlled superglobal may allow Reflected XSS.
+    languages: [php]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-79"
+      owasp: "A03:2021 - Injection"
+      category: "Cross-Site Scripting"
+      vulnerability_type: "Cross-Site Scripting (XSS)"
+      confidence: "HIGH"
+
+  # ============================================================================
+  # COMMAND INJECTION (CWE-78 / OWASP A03:2021)
+  # ============================================================================
+  - id: securecode.python.command-injection
+    patterns:
+      - pattern-either:
+          - pattern: os.system(...)
+          - pattern: subprocess.run(..., shell=True, ...)
+          - pattern: subprocess.Popen(..., shell=True, ...)
+          - pattern: subprocess.call(..., shell=True, ...)
+    message: Potential OS Command Injection via shell=True or os.system.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-78"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "Command Injection"
+      confidence: "HIGH"
+
+  - id: securecode.js.command-injection-exec
+    patterns:
+      - pattern-either:
+          - pattern: child_process.exec(...)
+          - pattern: exec(`...${$VAR}...`, ...)
+          - pattern: exec("..." + $VAR, ...)
+          - pattern: execSync(`...${$VAR}...`, ...)
+          - pattern: execSync("..." + $VAR, ...)
+    message: Potential OS Command Injection via shell-invoking child_process.exec / execSync.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-78"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "Command Injection"
+      confidence: "HIGH"
+
+  - id: securecode.php.command-injection
+    patterns:
+      - pattern-either:
+          - pattern: shell_exec(...)
+          - pattern: exec(...)
+          - pattern: system(...)
+          - pattern: passthru(...)
+    message: Potential OS Command Injection in PHP shell execution call.
+    languages: [php]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-78"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "Command Injection"
+      confidence: "MEDIUM"
+
+  # ============================================================================
+  # PATH TRAVERSAL & UNSAFE FILE HANDLING (CWE-22 / OWASP A01:2021)
+  # ============================================================================
+  - id: securecode.python.path-traversal
+    patterns:
+      - pattern-either:
+          - pattern: open(os.path.join($BASE, $USER_INPUT), ...)
+          - pattern: send_file($USER_INPUT, ...)
+    message: Potential Path Traversal when opening or serving paths derived from untrusted input without canonicalization.
+    languages: [python]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-22"
+      owasp: "A01:2021 - Broken Access Control"
+      category: "Access Control"
+      vulnerability_type: "Path Traversal"
+      confidence: "MEDIUM"
+
+  - id: securecode.js.path-traversal
+    patterns:
+      - pattern-either:
+          - pattern: fs.readFile(path.join($BASE, $REQ), ...)
+          - pattern: fs.readFileSync(path.join($BASE, $REQ), ...)
+          - pattern: res.sendFile(path.join($BASE, $REQ), ...)
+    message: Potential Path Traversal when reading or sending files using unvalidated path.join input.
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-22"
+      owasp: "A01:2021 - Broken Access Control"
+      category: "Access Control"
+      vulnerability_type: "Path Traversal"
+      confidence: "MEDIUM"
+
+  # ============================================================================
+  # INSECURE DESERIALIZATION & CODE EVAL (CWE-502 / CWE-94 / OWASP A08:2021)
+  # ============================================================================
+  - id: securecode.python.insecure-deserialization
+    patterns:
+      - pattern-either:
+          - pattern: pickle.loads(...)
+          - pattern: pickle.load(...)
+          - pattern: yaml.load($DATA, Loader=yaml.Loader)
+          - pattern: yaml.unsafe_load(...)
+    message: Insecure deserialization can lead to arbitrary code execution on untrusted payloads.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-502"
+      owasp: "A08:2021 - Software and Data Integrity Failures"
+      category: "Insecure Deserialization"
+      vulnerability_type: "Insecure Deserialization"
+      confidence: "HIGH"
+
+  - id: securecode.js.unsafe-eval
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function($X)
+    message: Dynamic code execution via eval() or Function() risks arbitrary code injection.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-94"
+      owasp: "A03:2021 - Injection"
+      category: "Injection"
+      vulnerability_type: "Unsafe Code Evaluation"
+      confidence: "HIGH"
+
+  # ============================================================================
+  # WEAK CRYPTOGRAPHY (CWE-327 / CWE-328 / OWASP A02:2021)
+  # ============================================================================
+  - id: securecode.python.weak-hash-cipher
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.md5(...)
+          - pattern: hashlib.sha1(...)
+          - pattern: DES.new(...)
+          - pattern: AES.new(..., AES.MODE_ECB, ...)
+    message: Use of broken or weak cryptographic hash/cipher algorithm (MD5, SHA-1, DES, or AES-ECB).
+    languages: [python]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021 - Cryptographic Failures"
+      category: "Cryptographic Failures"
+      vulnerability_type: "Weak Cryptography"
+      confidence: "HIGH"
+
+  - id: securecode.js.weak-crypto
+    patterns:
+      - pattern-either:
+          - pattern: crypto.createHash("md5")
+          - pattern: crypto.createHash('md5')
+          - pattern: crypto.createHash("sha1")
+          - pattern: crypto.createHash('sha1')
+          - pattern: crypto.createCipher(...)
+    message: Use of deprecated or weak cryptographic primitive (MD5, SHA-1, or createCipher).
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021 - Cryptographic Failures"
+      category: "Cryptographic Failures"
+      vulnerability_type: "Weak Cryptography"
+      confidence: "HIGH"
+
+  # ============================================================================
+  # INSECURE TLS CONFIGURATION (CWE-295 / OWASP A02:2021)
+  # ============================================================================
+  - id: securecode.python.insecure-tls
+    patterns:
+      - pattern-either:
+          - pattern: requests.$METHOD(..., verify=False, ...)
+          - pattern: ssl._create_unverified_context()
+    message: TLS certificate verification is disabled, enabling Man-in-the-Middle attacks.
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-295"
+      owasp: "A02:2021 - Cryptographic Failures"
+      category: "Cryptographic Failures"
+      vulnerability_type: "Insecure TLS Configuration"
+      confidence: "HIGH"
+
+  - id: securecode.js.insecure-tls
+    patterns:
+      - pattern-either:
+          - pattern: "rejectUnauthorized: false"
+          - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+          - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
+    message: TLS certificate validation is disabled (rejectUnauthorized=false), exposing connections to MitM interception.
+    languages: [javascript, typescript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-295"
+      owasp: "A02:2021 - Cryptographic Failures"
+      category: "Cryptographic Failures"
+      vulnerability_type: "Insecure TLS Configuration"
+      confidence: "HIGH"
+
+  - id: securecode.go.insecure-tls
+    patterns:
+      - pattern: "&tls.Config{..., InsecureSkipVerify: true, ...}"
+    message: Go TLS configuration disables certificate verification via InsecureSkipVerify=true.
+    languages: [go]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-295"
+      owasp: "A02:2021 - Cryptographic Failures"
+      category: "Cryptographic Failures"
+      vulnerability_type: "Insecure TLS Configuration"
+      confidence: "HIGH"
+
+  # ============================================================================
+  # SSRF & INSECURE AUTH / JWT (CWE-918 / CWE-798 / CWE-347)
+  # ============================================================================
+  - id: securecode.python.ssrf-requests
+    patterns:
+      - pattern-either:
+          - pattern: requests.get($URL, ...)
+          - pattern: requests.post($URL, ...)
+      - pattern-not: requests.get("...", ...)
+      - pattern-not: requests.post("...", ...)
+    message: Outbound HTTP request with dynamic URL parameter should validate target host against SSRF allowlists.
+    languages: [python]
+    severity: INFO
+    metadata:
+      cwe: "CWE-918"
+      owasp: "A10:2021 - Server-Side Request Forgery"
+      category: "SSRF"
+      vulnerability_type: "Server-Side Request Forgery (SSRF)"
+      confidence: "LOW"
+
+  - id: securecode.js.jwt-none-or-hardcoded
+    patterns:
+      - pattern-either:
+          - pattern: jwt.decode($TOKEN)
+          - pattern: jwt.sign($PAYLOAD, "...", ...)
+    message: Insecure JWT usage (unverified decode or hardcoded literal signing secret).
+    languages: [javascript, typescript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-347"
+      owasp: "A07:2021 - Identification and Authentication Failures"
+      category: "Authentication"
+      vulnerability_type: "Insecure Authentication"
+      confidence: "MEDIUM"
+
+  # ============================================================================
+  # C / C++ BUFFER OVERFLOW / UNSAFE MEMORY FUNCTIONS (CWE-120)
+  # ============================================================================
+  - id: securecode.c.unsafe-string-functions
+    patterns:
+      - pattern-either:
+          - pattern: strcpy(...)
+          - pattern: strcat(...)
+          - pattern: gets(...)
+          - pattern: sprintf(...)
+    message: Unbounded C string/buffer function may cause stack or heap buffer overflow.
+    languages: [c, cpp]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-120"
+      owasp: "A06:2021 - Vulnerable and Outdated Components"
+      category: "Memory Safety"
+      vulnerability_type: "Buffer Overflow"
+      confidence: "HIGH"
+
+  # ============================================================================
+  # DOCKERFILE & KUBERNETES MISCONFIGURATIONS (CWE-250 / OWASP A05:2021)
+  # ============================================================================
+  - id: securecode.dockerfile.running-as-root
+    patterns:
+      - pattern: USER root
+    message: Container explicitly switches to root user, violating least-privilege execution.
+    languages: [dockerfile]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-250"
+      owasp: "A05:2021 - Security Misconfiguration"
+      category: "Security Misconfiguration"
+      vulnerability_type: "Security Misconfiguration"
+      confidence: "HIGH"
+
+  - id: securecode.yaml.k8s-privileged-container
+    patterns:
+      - pattern: "privileged: true"
+    message: Kubernetes container runs in privileged mode, granting full host kernel capabilities.
+    languages: [yaml]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-250"
+      owasp: "A05:2021 - Security Misconfiguration"
+      category: "Security Misconfiguration"
+      vulnerability_type: "Security Misconfiguration"
+      confidence: "HIGH"
