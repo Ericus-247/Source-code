@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: synthetic-api
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          image: python:3.11-slim
+          securityContext:
+            privileged: true
+            allowPrivilegeEscalation: true

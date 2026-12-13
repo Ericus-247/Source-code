@@ -1,0 +1,105 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: securecode_ai
+      POSTGRES_USER: securecode
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_this_postgres_password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/src/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks:
+      - backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U securecode -d securecode_ai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  scanner-service:
+    build:
+      context: ./scanner-service
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SCANNER_PORT: 8001
+      SCANNER_SERVICE_API_KEY: ${SCANNER_SERVICE_API_KEY:-change_this_scanner_internal_key}
+      SEMGREP_TIMEOUT_SEC: 15
+      GITLEAKS_TIMEOUT_SEC: 15
+      MAX_FILE_BYTES: 1048576
+      MAX_TOTAL_UPLOAD_BYTES: 10485760
+      SEMGREP_SEND_METRICS: "off"
+    # Security isolation & resource limits
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=20m
+      - /home/scanner/.semgrep:rw,noexec,nosuid,nodev,size=32m
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 64
+    networks:
+      - scanner_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/v1/health')"]
+      interval: 20s
+      timeout: 10s
+      retries: 3
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      scanner-service:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      NODE_ENV: production
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
+      DATABASE_URL: postgresql://securecode:${POSTGRES_PASSWORD:-change_this_postgres_password}@postgres:5432/securecode_ai
+      JWT_SECRET: ${JWT_SECRET:-change_this_jwt_secret_key_in_production}
+      SCANNER_SERVICE_URL: http://scanner-service:8001
+      SCANNER_SERVICE_API_KEY: ${SCANNER_SERVICE_API_KEY:-change_this_scanner_internal_key}
+      ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-admin@securecode.local}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-ChangeMe!Admin2026}
+      ADMIN_BOOTSTRAP_NAME: ${ADMIN_BOOTSTRAP_NAME:-Platform Administrator}
+    ports:
+      - "4000:4000"
+    networks:
+      - backend_net
+      - scanner_internal
+      - public_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+    networks:
+      - public_net
+
+networks:
+  public_net:
+    driver: bridge
+  backend_net:
+    driver: bridge
+    internal: true
+  scanner_internal:
+    driver: bridge
+    internal: true # Disables external internet egress for the isolated scanner service
+
+volumes:
+  pgdata:
